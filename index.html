@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>AI phân tích cây thông minh</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #f0f2f5;
+  padding: 20px;
+}
+h2 { color: #2e7d32; }
+.box {
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+  margin-top: 15px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+img {
+  max-width: 300px;
+  margin-top: 10px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🤖 AI phân tích cây</h2>
+
+<input type="file" id="imageUpload">
+<p id="status">Trạng thái: chưa có ảnh</p>
+<img id="preview"/>
+
+<div class="box">
+<h3>📊 Kết quả</h3>
+<pre id="result"></pre>
+</div>
+
+<script>
+const input = document.getElementById("imageUpload");
+
+input.addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  document.getElementById("status").innerHTML = "⏳ Đang phân tích...";
+
+  const img = new Image();
+
+  // ✅ FIX: dùng URL.createObjectURL (thay FileReader)
+  const url = URL.createObjectURL(file);
+  img.src = url;
+  document.getElementById("preview").src = url;
+
+  img.onload = function() {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const maxSize = 300;
+
+    let scale = Math.min(maxSize / img.width, maxSize / img.height);
+
+    canvas.width = img.width * scale;
+    canvas.height = img.height * scale;
+
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    // ❌ ĐÃ XÓA dòng lỗi: ctx.drawImage(img, 0, 0);
+
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+    let green=0, yellow=0, dark=0, black=0;
+    let dry=0, wet=0, fog=0;
+    let total=0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i];
+      let g = data[i+1];
+      let b = data[i+2];
+      total++;
+
+      if (g > r && g > b && g > 100) green++;
+
+      if (r > 160 && g > 140 && b < 100) yellow++;
+
+      if (r < 90 && g < 90 && b < 90) dark++;
+
+      if (r < 50 && g < 50 && b < 50) black++;
+
+      if (r > 150 && g > 120 && b < 100) dry++;
+
+      if (r < 120 && g < 110 && b < 100) wet++;
+
+      if (
+        r > 210 && g > 210 && b > 210 &&
+        Math.abs(r-g) < 8 &&
+        Math.abs(r-b) < 8
+      ) fog++;
+    }
+
+    let gP = green/total*100;
+    let yP = yellow/total*100;
+    let dP = dark/total*100;
+    let bP = black/total*100;
+    let dryP = dry/total*100;
+    let wetP = wet/total*100;
+    let fP = fog/total*100;
+
+    let result = "📷 Ảnh: " + file.name + "\n\n";
+
+    result += "📊 PHÂN TÍCH:\n";
+    result += "- Lá xanh: " + gP.toFixed(1) + "%\n";
+    result += "- Lá vàng: " + yP.toFixed(1) + "%\n";
+    result += "- Vùng tối: " + dP.toFixed(1) + "%\n";
+    result += "- Đốm đen: " + bP.toFixed(1) + "%\n";
+    result += "- Đất khô: " + dryP.toFixed(1) + "%\n";
+    result += "- Đất ẩm: " + wetP.toFixed(1) + "%\n";
+    result += "- Sương: " + fP.toFixed(1) + "%\n\n";
+
+    let danhgia = "";
+    let giaiPhap = "";let isPlant = gP > 25;
+    let isFogLight = fP > 2 && fP <= 8;
+    let isFogHeavy = fP > 8;
+
+    // ===== 1. SƯƠNG =====
+    if (isFogHeavy) {
+      danhgia = "💧 Môi trường quá ẩm (sương dày, kính mờ) → có nguy cơ úng nước";
+      giaiPhap += "- Ngưng tưới nước ngay\n";
+      giaiPhap += "- Lau kính, giảm độ ẩm\n";
+      giaiPhap += "- Tăng thông gió\n";
+    }
+    else if (isFogLight) {
+      danhgia = "🌫️ Có sương nhẹ (độ ẩm hơi cao nhưng chưa nguy hiểm)";
+      giaiPhap += "- Theo dõi thêm\n";
+      giaiPhap += "- Có thể giảm nhẹ lượng nước tưới\n";
+    }
+
+    // ===== 2. KHÔNG PHẢI CÂY =====
+    else if (!isPlant) {
+
+      if (dP > 30 && bP > 20) {
+        danhgia = "🌵 Đất khô nứt nghiêm trọng";
+        giaiPhap += "- Tưới nước từ từ\n";
+        giaiPhap += "- Che nắng\n";
+        giaiPhap += "- Bổ sung đất mới\n";
+      }
+
+      else if (wetP > 30) {
+        danhgia = "💧 Đất đang ẩm";
+        giaiPhap += "- Theo dõi thêm\n";
+      }
+
+      else {
+        danhgia = "📷 Không nhận diện được cây";
+        giaiPhap += "- Chụp rõ cây hơn\n";
+      }
+    }
+
+    // ===== 3. CÓ CÂY =====
+    else {
+
+      if (gP > 50 && yP < 10 && bP < 5) {
+        danhgia = "🌱 Cây khỏe mạnh";
+        giaiPhap += "- Duy trì chăm sóc\n";
+      }
+
+      else if (dryP > 10 && gP < 40) {
+        danhgia = "🌵 Cây thiếu nước";
+        giaiPhap += "- Tưới nước\n";
+      }
+
+      else if (wetP > 25 && fP > 3) {
+        danhgia = "💧 Cây có dấu hiệu úng nước";
+        giaiPhap += "- Ngưng tưới\n";
+        giaiPhap += "- Kiểm tra thoát nước\n";
+      }
+
+      else if (bP > 10 && gP > 20) {
+        danhgia = "🦠 Cây có dấu hiệu bệnh";
+        giaiPhap += "- Cắt lá bệnh\n";
+        giaiPhap += "- Tránh tưới lên lá\n";
+      }
+
+      else {
+        danhgia = "⚠️ Cây hơi yếu";
+        giaiPhap += "- Theo dõi thêm\n";
+      }
+    }
+
+    result += "🧠 ĐÁNH GIÁ:\n" + danhgia + "\n\n";
+    result += "💡 ĐỀ XUẤT:\n" + giaiPhap;
+
+    document.getElementById("status").innerHTML = "✅ Phân tích xong";
+    document.getElementById("result").innerText = result;
+  };
+});
+</script>
+
+</body>
+</html>
